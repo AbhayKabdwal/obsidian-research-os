@@ -26,6 +26,7 @@ RESEARCH & LEARNING
   obs skill chess|typing|note Log practice
   obs review week             See the week at a glance
   obs export week [FILE]      Save that review as Markdown
+  obs export tasks            Print this week’s tasks (use --format csv for CSV)
 
 ORGANIZE & SYNC
   obs index                  Refresh note indexes
@@ -72,7 +73,10 @@ EOF
       ;;
     inbox) echo 'obs inbox review — turn Inbox notes into tasks or concepts, archive them, or keep them for later.' ;;
     review) echo 'obs review week — show task, research, inbox, reflection, focus, and skill progress from the last seven days. Use obs export week to save it.' ;;
-    export) echo 'obs export week [OUTPUT.md] — write a shareable Markdown copy of this week’s review. Defaults to vault/Exports/.' ;;
+    export)
+      echo 'obs export week [OUTPUT.md] — write a shareable Markdown copy of this week’s review. Defaults to vault/Exports/.'
+      echo 'obs export tasks [--format markdown|csv] — print tasks from Daily notes for today and the previous six days.'
+      ;;
     focus) echo 'obs focus [MINUTES] ["Task description"] — open the built-in focus window with Pause and Finish controls; finishing logs the session in today’s note.' ;;
     concept|research) echo 'obs concept "Title" — create a note in Research/Concepts.' ;;
     paper|paper-add|paper-show)

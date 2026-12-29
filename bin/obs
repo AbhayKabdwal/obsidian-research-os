@@ -2475,8 +2475,14 @@ review() {
 }
 
 export_review() {
+  if [[ "${1:-}" == "tasks" ]]; then
+    shift
+    require_vault
+    python3 "$BASE_DIR/vault_ops.py" export-tasks "$VAULT_PATH" "$@"
+    return $?
+  fi
   if [[ "${1:-}" != "week" || $# -gt 2 ]]; then
-    echo "Usage: obs export week [OUTPUT.md]" >&2
+    echo "Usage: obs export week [OUTPUT.md] | obs export tasks [--format markdown|csv]" >&2
     exit 1
   fi
   require_vault
