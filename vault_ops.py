@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
+import csv
+import html
 from contextlib import redirect_stdout
 from datetime import date, datetime, timedelta
 from io import StringIO
@@ -86,6 +89,64 @@ def open_tasks(section: str) -> list[tuple[int, str]]:
     return sorted(tasks, key=lambda item: (not item[1].startswith("!"), item[0]))
 
 
+def task_due_date(task: str) -> date | None:
+    marker = re.search(r"📅 (\d{4}-\d{2}-\d{2})", task)
+    if marker:
+        try:
+            return date.fromisoformat(marker.group(1))
+        except ValueError:
+            pass
+    return None
+
+
+def weekly_tasks(vault: Path, today: date) -> Iterator[tuple[str, str, str, str]]:
+    """Read checkboxes only from Daily task sections in the weekly review window."""
+    for offset in range(6, -1, -1):
+        day = today - timedelta(days=offset)
+        path = vault / "Daily" / f"{day.isoformat()}.md"
+        if path.is_symlink() or not path.is_file():
+            continue
+        section = TASK_SECTION.search(path.read_text(encoding="utf-8"))
+        if not section:
+            continue
+        for line in section.group(1).splitlines():
+            match = re.fullmatch(r"- \[([ xX])\]\s+(.+)", line)
+            if not match or not match[2].strip():
+                continue
+            task = match[2].strip()
+            due = task_due_date(task)
+            status = "open"
+            if match[1] != " ":
+                status = "completed"
+            elif due and due < today:
+                status = "overdue"
+            elif due and (due - today).days < 7:
+                status = "due soon"
+            if due:
+                task = task.replace(f"📅 {due.isoformat()}", "", 1).strip()
+            yield day.isoformat(), status, due.isoformat() if due else "", task
+
+
+def export_tasks(vault: Path, format_name: str, today: date) -> None:
+    """Print the past seven days of task checkboxes, not the rest of the notes."""
+    csv_out = csv.writer(sys.stdout) if format_name == "csv" else None
+    if csv_out:
+        csv_out.writerow(["date", "status", "due", "task"])
+    else:
+        print("| Date | Status | Due | Task |")
+        print("| --- | --- | --- | --- |")
+
+    for day, status, due, task in weekly_tasks(vault, today):
+        if csv_out:
+            # Keep task text literal when a spreadsheet opens the file.
+            if task.startswith(("=", "+", "-", "@")):
+                task = "'" + task
+            csv_out.writerow([day, status, due, task])
+        else:
+            literal = re.sub(r"([\\|`*_\[\]~])", r"\\\1", html.escape(task, quote=False))
+            print(f"| {day} | {status} | {due} | {literal} |")
+
+
 def list_tasks(path: Path) -> None:
     match = task_section(path.read_text())
     tasks = open_tasks(match.group(1))
@@ -94,14 +155,10 @@ def list_tasks(path: Path) -> None:
         return
     print("Today's open tasks:")
     for number, (_, task) in enumerate(tasks, 1):
-        due = re.search(r"📅 (\d{4}-\d{2}-\d{2})", task)
+        due_day = task_due_date(task)
         label = ""
-        if due:
-            try:
-                due_day = date.fromisoformat(due.group(1))
-                label = " [overdue]" if due_day < date.today() else " [due today]" if due_day == date.today() else ""
-            except ValueError:
-                pass
+        if due_day:
+            label = " [overdue]" if due_day < date.today() else " [due today]" if due_day == date.today() else ""
         print(f"  {number}. {task}{label}")
 
 
@@ -529,6 +586,9 @@ def main() -> None:
     item.add_argument("vault", type=Path)
     item = sub.add_parser("streak")
     item.add_argument("vault", type=Path)
+    item = sub.add_parser("export-tasks")
+    item.add_argument("vault", type=Path)
+    item.add_argument("--format", choices=("markdown", "csv"), default="markdown")
     item = sub.add_parser("export-week")
     item.add_argument("vault", type=Path)
     item.add_argument("output", type=Path)
@@ -551,6 +611,7 @@ def main() -> None:
     elif args.command == "focus": append_focus(args.path, args.minutes, args.text)
     elif args.command == "review-week": review_week(args.vault)
     elif args.command == "streak": daily_streak(args.vault)
+    elif args.command == "export-tasks": export_tasks(args.vault, args.format, date.today())
     elif args.command == "export-week": export_week(args.vault, args.output)
     elif args.command == "index":
         paths = refresh_indexes(args.vault, args.kind)

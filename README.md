@@ -205,6 +205,22 @@ To share a weekly snapshot, run `obs export week`. It writes a Markdown report
 to `Exports/` in the vault by default, or accept a path such as
 `obs export week ~/Desktop/weekly-review.md`.
 
+For a task-only report, use `obs export tasks` (Markdown) or
+`obs export tasks --format csv`. Both print to standard output, so you can
+preview the report before saving or sharing it:
+
+```bash
+obs export tasks
+obs export tasks --format csv > tasks.csv
+```
+
+The report includes checkboxes from the `## Tasks` sections of Daily notes
+for today and the previous six days. Completed tasks stay completed regardless
+of their due date. Open tasks due before today are marked **overdue**; those
+due today or in the next six days are **due soon**. Other unchecked tasks
+are **open**. CSV prefixes task text starting with `=`, `+`, `-`, or `@` with
+an apostrophe for spreadsheets. Review task text before sharing it.
+
 Run `obs doctor` if something is not working or before reporting a setup
 problem. It checks the vault, templates, Python, Obsidian CLI, Git, and the
 optional calendar environment without changing anything. `obs config show`
